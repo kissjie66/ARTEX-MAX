@@ -1,0 +1,64 @@
+{
+  "artex-intel": {
+    "image": "artex-mcp-max:local",
+    "command": "/usr/local/bin/artex-intel-mcp",
+    "args": [],
+    "env": {
+      "PYTHONUNBUFFERED": "1",
+      "MX_TLS_NOVERIFY": "1"
+    },
+    "memory_mib": 512
+  },
+  "artex-js": {
+    "image": "artex-mcp-max:local",
+    "command": "/usr/local/bin/artex-js-mcp",
+    "args": [],
+    "env": {
+      "PYTHONUNBUFFERED": "1",
+      "MX_TLS_NOVERIFY": "1"
+    },
+    "memory_mib": 1024
+  },
+  "artex-authdiff": {
+    "image": "artex-mcp-max:local",
+    "command": "/usr/local/bin/artex-authdiff-mcp",
+    "args": [],
+    "env": {
+      "PYTHONUNBUFFERED": "1",
+      "MX_TLS_NOVERIFY": "1"
+    },
+    "memory_mib": 512
+  },
+  "artex-fofa": {
+    "image": "artex-mcp-max:local",
+    "command": "/usr/local/bin/artex-fofa-mcp",
+    "args": [],
+    "env": {
+      "PYTHONUNBUFFERED": "1",
+      "FOFA_EMAIL": "",
+      "FOFA_CRED": "",
+      "MX_TLS_NOVERIFY": "1"
+    },
+    "memory_mib": 512
+  },
+  "artex-report": {
+    "image": "artex-mcp-max:local",
+    "command": "/usr/local/bin/artex-report-mcp",
+    "args": [],
+    "env": {
+      "PYTHONUNBUFFERED": "1"
+    },
+    "memory_mib": 512
+  },
+  "rea": {
+    "image": "artex-mcp-rea:local",
+    "command": "/usr/local/bin/rea-task",
+    "args": [
+      "mcp"
+    ],
+    "env": {
+      "REA_JADX_HEAP_MIB": "2048"
+    },
+    "memory_mib": 4096
+  }
+}

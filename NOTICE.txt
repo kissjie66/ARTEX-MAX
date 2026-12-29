@@ -1,0 +1,15 @@
+ARTEX-Max — NOTICE
+
+This work is a derivative of ARTEX v0.7.2 (AGPL-3.0).
+
+Upstream:
+  BaaRai/ARTEX — https://github.com/BaaRai/ARTEX (AGPL-3.0)
+  Images: ghcr.io/baarai/artex*, artex-runner, artex-worker, artex-egress-proxy
+
+All components keep their original licenses; the combined work is
+distributed under AGPL-3.0 (see LICENSE).
+
+MCP servers added in this build:
+  artex-intel, artex-js, artex-authdiff, artex-fofa, artex-report
+  Built on the official artex-mcp-bridge / artex-exec-wrap.
+  Data sources: NVD 2.0 API, CISA KEV feed, GitHub Advisory/Repository API.

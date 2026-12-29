@@ -1,0 +1,18 @@
+services:
+  artex:
+    image: artex-max:0.7.2
+    volumes:
+      - ./data:/app/data
+      - ./keys:/app/keys
+      - ./skills:/app/skills
+  artex-runner:
+    environment:
+      ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
+      ARTEX_WORKER_IMAGE: artex-worker-max:0.7.2
+    volumes:
+      - ./mcp-max/mcp-profiles.json:/etc/artex/mcp-profiles.json:ro
+  postgres:
+    networks:
+      default:
+        aliases:
+          - postgres

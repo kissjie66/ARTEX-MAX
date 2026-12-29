@@ -1,0 +1,74 @@
+# artex-worker-max:0.7.2 — 在官方 slim worker 基础上，装进面板镜像的完整扫描工具链
+# （nuclei + 官方模板 / httpx / subfinder / katana / dalfox / sqlmap / bbot /
+#   node + npm + playwright + chromium），并把整合版的 64 个 skill 打进 /app/skills。
+# 构建：docker build -f Dockerfile.worker-max -t artex-worker-max:0.7.2 .
+FROM artex-max:0.7.2 AS src
+
+FROM ghcr.io/baarai/artex-worker:0.7.2
+USER root
+
+# chromium 运行时库（playwright 浏览器在 worker 里能真正启动）
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      libglib2.0-0 libnspr4 libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+      libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
+      libpango-1.0-0 libcairo2 libasound2 libatspi2.0-0 libx11-6 libxcb1 libxext6 \
+      libexpat1 libdbus-1-3 fonts-liberation; \
+    rm -rf /var/lib/apt/lists/*
+
+# --- scanner binaries ---
+COPY --from=src /usr/local/bin/nuclei /usr/local/bin/nuclei
+COPY --from=src /usr/local/bin/httpx /usr/local/bin/httpx
+COPY --from=src /usr/local/bin/subfinder /usr/local/bin/subfinder
+COPY --from=src /usr/local/bin/katana /usr/local/bin/katana
+COPY --from=src /usr/local/bin/dalfox /usr/local/bin/dalfox
+COPY --from=src /usr/local/bin/bbot /usr/local/bin/bbot
+# --- python3.12 runtime（bbot 的 venv 依赖 /usr/local/bin/python3.12）---
+COPY --from=src /usr/local/bin/python3.12 /usr/local/bin/python3.12
+COPY --from=src /usr/local/lib/libpython3.12.so.1.0 /usr/local/lib/libpython3.12.so.1.0
+COPY --from=src /usr/local/lib/python3.12 /usr/local/lib/python3.12
+# --- node / playwright ---
+COPY --from=src /usr/local/bin/node /usr/local/bin/node
+COPY --from=src /usr/local/bin/npm /usr/local/bin/npm
+COPY --from=src /usr/local/bin/npx /usr/local/bin/npx
+COPY --from=src /usr/local/bin/playwright /usr/local/bin/playwright
+COPY --from=src /usr/local/bin/playwright-cli /usr/local/bin/playwright-cli
+COPY --from=src /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=src /root/.cache/ms-playwright /opt/ms-playwright
+# --- data ---
+COPY --from=src /opt/nuclei-templates /opt/nuclei-templates
+COPY --from=src /opt/sqlmap /opt/sqlmap
+COPY --from=src /opt/bbot /opt/bbot
+COPY --from=src /opt/wordlists /opt/wordlists
+
+# --- 整合版 skills（64 个，含 references）打进镜像 ---
+COPY skills/ /app/skills/
+
+RUN set -eux; \
+    ln -sf /usr/bin/python3 /usr/local/bin/python; \
+    ln -sf /usr/local/bin/python3.12 /opt/bbot/bin/python; \
+    ln -sf python3.12 /opt/bbot/bin/python3; \
+    ln -sf python3.12 /opt/bbot/bin/python3.12; \
+    rm -f /usr/local/bin/sqlmap && printf '#!/bin/sh\nexec python3 /opt/sqlmap/sqlmap.py "$@"\n' > /usr/local/bin/sqlmap; \
+    chmod 0755 /usr/local/bin/nuclei /usr/local/bin/httpx /usr/local/bin/subfinder \
+      /usr/local/bin/katana /usr/local/bin/dalfox /usr/local/bin/sqlmap /usr/local/bin/bbot \
+      /usr/local/bin/python3.12 /usr/local/bin/node /usr/local/bin/npm /usr/local/bin/npx \
+      /usr/local/bin/playwright /usr/local/bin/playwright-cli; \
+    chmod -R a+rX /opt/nuclei-templates /opt/sqlmap /opt/bbot /opt/wordlists \
+      /opt/ms-playwright /usr/local/lib/node_modules /usr/local/lib/python3.12 /app/skills; \
+    find / -xdev -perm /6000 -type f -exec chmod a-s {} + ; \
+    test -x /usr/local/bin/artex-exec-wrap
+
+USER 10001:10001
+WORKDIR /workspace
+ENV HOME=/home/exec \
+    LANG=C.UTF-8 \
+    TERM=xterm \
+    NODE_PATH=/usr/local/lib/node_modules \
+    WORDLISTS_DIR=/opt/wordlists \
+    FFUF_WORDLISTS_DIR=/opt/wordlists \
+    NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
+    DISABLE_NUCLEI_TEMPLATES_PUBLIC_DOWNLOAD=true
+CMD ["sleep", "infinity"]

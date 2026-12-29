@@ -1,0 +1,33 @@
+# ARTEX-Max MCP runtime image: official bridge + exec-wrap + python + our 5 MCP servers.
+# Derived from BaaRai/ARTEX Dockerfile.mcp-rea runtime stage (AGPL-3.0).
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS build
+ENV GOPROXY=https://goproxy.cn,direct
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY sandbox/ ./sandbox/
+COPY internal/managementnet/ ./internal/managementnet/
+COPY cmd/artex-mcp-bridge/ ./cmd/artex-mcp-bridge/
+COPY cmd/artex-exec-wrap/ ./cmd/artex-exec-wrap/
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOMAXPROCS=2 go build -trimpath -o /out/artex-mcp-bridge ./cmd/artex-mcp-bridge \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOMAXPROCS=2 go build -trimpath -o /out/artex-exec-wrap ./cmd/artex-exec-wrap
+
+FROM node:24.22.1-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 python3-pip curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 exec && useradd -u 10001 -g 10001 -d /home/exec -m exec \
+    && mkdir /workspace && chown 10001:10001 /workspace \
+    && find / -xdev -perm /6000 -type f -exec chmod a-s {} +
+RUN pip install --break-system-packages --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    python-docx==1.1.2 requests==2.32.3
+COPY --from=build /out/ /usr/local/bin/
+COPY mcp-max/ /opt/mcp/
+RUN for s in intel js authdiff fofa report; do \
+      printf '#!/bin/sh\nexec python3 /opt/mcp/%s_mcp.py\n' "$s" > /usr/local/bin/artex-${s}-mcp; \
+      chmod 755 /usr/local/bin/artex-${s}-mcp; \
+    done && chmod 644 /opt/mcp/*.py && ls -l /usr/local/bin/artex-*-mcp /usr/local/bin/artex-mcp-bridge
+ENV PYTHONUNBUFFERED=1
+USER 10001:10001
+WORKDIR /workspace
